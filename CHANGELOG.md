@@ -4,6 +4,92 @@ All notable changes to this project are documented here, newest first.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com).
 For which lines are currently supported, see [VERSIONS.md](VERSIONS.md).
 
+## 0.9.94 - 2026-12-05 (`014248b`)
+
+Full re-audit. Mostly security hardening, plus a pile of "pass `null`, get a raw `TypeError`" bugs. Valid input behaves the same as before, and `undefined` options still fall back to defaults.
+
+### Security
+
+- **The release workflow had a command-injection sink.** `${{ github.ref_name }}`
+  was interpolated straight into `run:` scripts, and git happily allows `"`, `$()`
+  and backticks in tag and branch names. Anyone who could push a tag or dispatch the
+  workflow could run commands in the release job. Expression values now go through
+  `env:` and the scripts read plain shell variables. The `npm publish` step does the
+  same with the dist-tag. Nothing in the published package changes.
+- **Six public entry points had no input cap.** `parseISODuration()`, `parseRRule()`
+  and `parseSQL()` now enforce `MAX_INPUT_LENGTH`; `tokenizeFormat()`,
+  `translateDayjs()` and `translateDateFns()` enforce `MAX_FORMAT_LENGTH`. Every
+  other parser already did, so these were the odd ones out: a multi-megabyte string
+  got uppercased, split and regex-scanned before anything rejected it, which is a
+  cheap memory/CPU hit for any service that feeds user text to them. Non-string
+  input now gets a descriptive error too.
+- **`registerLocale()` copied `__proto__`, `constructor` and `prototype` keys** onto
+  the cloned vocab. A vocab parsed from JSON can carry those as own keys, and
+  `clone["__proto__"] = value` re-points the clone's prototype instead of creating a
+  property. They're skipped now.
+
+### Fixed
+
+- **A sparse array could poison a locale for the whole process.**
+  `registerLocaleVocab()` validated entries with `forEach`, which skips holes, so
+  `Array(12)` as `monthLong` passed the "every entry is a non-empty string" check and
+  registered a vocab full of `undefined`. Every later `format()`/`parse()` for that
+  locale then broke. It's an indexed loop now, so a hole gets the same error as an
+  explicit `undefined`.
+- **ISO durations could overflow to `Infinity`.** `Number("999...9")` goes to
+  `Infinity` long before the regex objects, and `parseISODuration()` handed that back
+  as a field, which fed NaN into `balanceDuration`, `totalDuration` and
+  `compareDuration`. It now throws `InvalidDurationError`. The serializer had the
+  mirror problem: `seconds: 1e308` is finite, but scaled to nanoseconds it isn't, and
+  `formatISODuration()` produced `PTInfinity.000000NaNS`, a string its own parser
+  rejects. That throws now as well.
+- **`formatRFC2822()` and `formatHTTPDate()` accepted non-finite epochs.** A duck-typed
+  value returning `NaN` or `Infinity` came out as `undefined, NaN undefined NaN
+  NaN:NaN:NaN +0000`. Both throw `FormatSyntaxError` instead.
+- **Explicit `null` options threw a raw `TypeError`.** Default parameters only cover
+  `undefined`, so `null` slipped past them in `parse()`, `parseToParts()`,
+  `compileParser()`, `parseRelative()`, `formatDistance()`, `formatDistanceToNow()`,
+  `formatRelative()`, `formatRelativeToNow()`, `formatDuration()`, `round()`,
+  `roundDuration()`, `createBusinessCalendar()` and `createFormatter()`. `null` is
+  treated as `{}` now, same as `format()` already did.
+- **Bad arguments get a descriptive error instead of a random crash.** `round()` and
+  `roundDuration()` reject a missing or unknown `unit` and list the allowed ones.
+  `formatDuration(null)`, `registerLocale(null)`, `registerLocaleVocab(null)`,
+  `registerRelativeGrammar(null)` and `createHolidayCalendar()` with a non-array all
+  say what they expected.
+
+### Changed (dev)
+
+- Dev dependency bumps: `vitest` and `@vitest/*` 5.1.1 → 5.1.2, `@playwright/test`
+  1.65.1 → 1.65.2, `temporal-polyfill` 1.0.8 → 1.0.9, `rollup` 4.68.8 → 4.70.0,
+  `@rollup/plugin-terser` 1.0.2 → 1.1.0. `glob` (^15) and `minimatch` (^11) were added
+  to `package.json`.
+- 17 new regressions in `test/quality/security-audit.test.js`, mirrored in
+  `vitest/quality/security-audit.unit.test.ts`.
+
+## 0.8.990 - 2026-12-05 (`50f1b94`)
+
+Backports part of the 0.9.94 re-audit to the 0.8.x line. Only the fixes below made it
+over. The `null`-options handling, the `registerLocale()` prototype-key skip, the
+`round()` unit checks, the RFC 2822/HTTP-date guards and the workflow change are
+0.9.94 only.
+
+- Same input-length caps as 0.9.94 on `parseISODuration()`, `parseRRule()`,
+  `parseSQL()`, `tokenizeFormat()` and `translateDayjs()`/`translateDateFns()`, and
+  non-strings are rejected with a descriptive error.
+- `parseISODuration()` throws `InvalidDurationError` when a field overflows to
+  `Infinity`, instead of returning it. The `formatISODuration()` overflow guard is not
+  in this release.
+- Locale vocab validation uses an indexed loop, so sparse arrays (`Array(12)`) are
+  rejected rather than registered with holes in them.
+- `parse()` now rejects `-13:00` and `-14:00` with the specific "maximum negative UTC
+  offset of -12:00" error. They used to pass the per-piece checks and only died later
+  as a generic Temporal zone error. 0.9.x already had this, so 0.8.x now matches.
+- Dev dependency bumps: `vitest` 5.1.1 → 5.1.2, `temporal-polyfill` 1.0.8 → 1.0.9, plus
+  `glob` (^15) and `minimatch` (^11) added to `package.json`.
+- 8 new regressions in `test/security-audit.test.js`, mirrored in
+  `vitest/security-audit.unit.test.ts`.
+
 ## 0.9.93 - 2026-11-23 (`e9c8574`)
 
 ### Fixed
