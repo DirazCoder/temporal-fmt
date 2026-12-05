@@ -67,7 +67,14 @@ function assertValidVocab(vocab: Partial<LocaleVocab>, locale: string): void {
         `temporal-fmt: registerLocaleVocab for locale "${locale}": "${key}" must have exactly ${length} entries (got ${value.length}) — ${label}.`
       );
     }
-    value.forEach((entry, i) => {
+    // Indexed loop rather than forEach: forEach SKIPS holes in a sparse
+    // array, so `Array(12)` passed as monthLong sailed through the
+    // "every entry is a non-empty string" check and registered a vocab
+    // full of undefined entries — poisoning every later format()/parse()
+    // call for that locale process-wide. Reading value[i] directly turns
+    // a hole into the same descriptive error a real undefined entry gets.
+    for (let i = 0; i < value.length; i++) {
+      const entry = value[i];
       if (typeof entry !== 'string' || entry.length === 0) {
         throw new Error(
           `temporal-fmt: registerLocaleVocab for locale "${locale}": "${key}[${i}]" must be a non-empty string, got ${String(entry)}.`
@@ -78,7 +85,7 @@ function assertValidVocab(vocab: Partial<LocaleVocab>, locale: string): void {
           `temporal-fmt: registerLocaleVocab for locale "${locale}": "${key}[${i}]" is too long (maximum ${MAX_VOCAB_ENTRY_LENGTH} characters).`
         );
       }
-    });
+    }
   }
 
   // Reuse the same collision check the Intl-derived path uses — a

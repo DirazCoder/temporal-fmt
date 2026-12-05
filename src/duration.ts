@@ -293,6 +293,22 @@ function findNextLiteralStart(
 // e.g. "P3Y6M4DT12H30M5S", "PT1H30M", "P1W", "P0D".
 // Parsed into a DurationFields bag.
 export function parseISODuration(input: string): DurationFields {
+  // Type and length validation up front: parseISODuration is a public
+  // string parser, and the ISO grammar below is evaluated on the raw
+  // input. Every other parser in this library caps its input at
+  // MAX_INPUT_LENGTH; without the same cap here a multi-megabyte
+  // "P999...9Y" string is regex-scanned and split into captures before
+  // anything rejects it, a cheap memory/CPU denial primitive for any
+  // service that feeds user input to this function.
+  if (typeof input !== 'string') {
+    throw new InvalidDurationError({ input: String(input), reason: 'parseISODuration() expects a string' });
+  }
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new InvalidDurationError({
+      input,
+      reason: `input exceeds maximum length of ${MAX_INPUT_LENGTH} characters (got ${input.length})`,
+    });
+  }
   // Loose grammar: P [years Y] [months M] [weeks W] [days D] [T [hours H] [minutes M] [seconds S]]
   // Weeks is an ISO 8601-2 extension; widely supported.
   const re = /^P(?:(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
@@ -305,7 +321,7 @@ export function parseISODuration(input: string): DurationFields {
     throw new InvalidDurationError({ input, reason: 'duration has no fields (use "P0D" for zero duration)' });
   }
   const toNum = (s: string | undefined): number => s === undefined ? 0 : Number(s);
-  return {
+  const parsed = {
     years: toNum(m[1]),
     months: toNum(m[2]),
     weeks: toNum(m[3]),
@@ -314,6 +330,20 @@ export function parseISODuration(input: string): DurationFields {
     minutes: toNum(m[6]),
     seconds: toNum(m[7]),
   };
+  // Number("999...9") overflows to Infinity long before the regex rejects
+  // anything. Returning an Infinity field poisons every downstream helper
+  // (balanceDuration/totalDuration/compareDuration) with NaN/Infinity
+  // arithmetic; reject it as invalid input instead, the same way
+  // parseDuration() already rejects a non-finite capture.
+  for (const [key, value] of Object.entries(parsed)) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidDurationError({
+        input,
+        reason: `duration field "${key}" is not a finite number (got ${String(value)})`,
+      });
+    }
+  }
+  return parsed;
 }
 
 export function formatISODuration(duration: DurationFields): string {

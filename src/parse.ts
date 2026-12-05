@@ -224,7 +224,11 @@ function parseOffsetString(raw: string, token: string): string {
       `temporal-fmt: offset "${raw}" exceeds the maximum supported UTC offset of +14:00.`
     );
   }
-  if (sign === '-' && hours === 12 && minutes !== 0) {
+  // -13:00 and -14:00 used to slip through the per-piece checks
+  // (hours <= 14, minutes <= 59) and were only caught later by Temporal
+  // as a generic zone error. Reject the whole out-of-range negative
+  // side here with the same specific diagnostic +14:01 already gets.
+  if (sign === '-' && (hours > 12 || (hours === 12 && minutes !== 0))) {
     throw new Error(
       `temporal-fmt: offset "${raw}" exceeds the maximum supported negative UTC offset of -12:00.`
     );

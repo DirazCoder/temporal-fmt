@@ -26,6 +26,7 @@
 // separate, bigger job — see `temporal-fmt-codemod` for that.
 
 import { DAYJS_TO_TEMPORAL_FMT, DATE_FNS_TO_TEMPORAL_FMT, type TokenConversionHint } from './ideData.js';
+import { MAX_FORMAT_LENGTH } from './constants.js';
 
 interface SourcePiece {
   kind: 'token' | 'literal';
@@ -85,6 +86,15 @@ function splitIntoRuns(span: string, sortedFrom: string[]): SourcePiece[] {
 }
 
 function translate(source: string, table: TokenConversionHint[], sourceLibLabel: string): string {
+  // Cap the source string before the splitter walks it. Both translate*()
+  // functions are public exports; without this they were the only
+  // format-string entry points that accepted an arbitrarily large input.
+  if (source.length > MAX_FORMAT_LENGTH) {
+    throw new RangeError(
+      `temporal-fmt: format string exceeds maximum length of ${MAX_FORMAT_LENGTH} characters ` +
+      `(got ${source.length}).`,
+    );
+  }
   const byFrom = new Map(table.map((hint) => [hint.from, hint.to]));
   const sortedFrom = [...byFrom.keys()].sort((a, b) => b.length - a.length);
 

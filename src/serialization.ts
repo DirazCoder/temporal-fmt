@@ -543,6 +543,18 @@ export function toUnixNanoseconds(value: unknown): bigint {
 // parse() with the right format strings keeps the validation surface
 // consistent.
 export function parseSQL(input: string): unknown {
+  // Same public-input gate as the other parsers: the old code trimmed and
+  // regex-scanned the raw string before parse()/parseISO() ever saw it, so
+  // an over-long input paid the full scan cost before rejection.
+  if (typeof input !== 'string') {
+    throw new FormatSyntaxError({ input: String(input), reason: 'parseSQL() expects a string' });
+  }
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new FormatSyntaxError({
+      input,
+      reason: `input exceeds maximum length of ${MAX_INPUT_LENGTH} characters (got ${input.length})`,
+    });
+  }
   const trimmed = input.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     return parse('yyyy-MM-dd', trimmed);

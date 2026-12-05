@@ -29,6 +29,7 @@ import { tokenize, type Piece } from './tokenize.js';
 import { _handlerFor } from './format.js';
 import { UNPADDED_NUMERIC_TOKENS, FORMAT_ONLY_TOKENS } from './pattern.js';
 import { MAX_FORMAT_LENGTH } from './constants.js';
+import { FormatSyntaxError } from './errors.js';
 
 // Re-exported so callers can import everything analyzer-related from a
 // single entry point — analyze.ts is the introspection surface.
@@ -41,6 +42,18 @@ export type { Piece } from './tokenize.js';
 // see a coherent API surface rather than having to know that the
 // runtime tokenizer is the right thing to call.
 export function tokenizeFormat(formatStr: string): Piece[] {
+  // Public introspection entry point: cap the format string the same way
+  // format()/analyzeFormat() do. Without this, tokenizeFormat() was the
+  // one tokenizer entry point that would happily scan an arbitrarily
+  // large string.
+  if (formatStr.length > MAX_FORMAT_LENGTH) {
+    throw new FormatSyntaxError({
+      format: formatStr,
+      message:
+        `temporal-fmt: format string exceeds maximum length of ${MAX_FORMAT_LENGTH} characters ` +
+        `(got ${formatStr.length}).`,
+    });
+  }
   return tokenize(formatStr);
 }
 

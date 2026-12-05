@@ -174,13 +174,15 @@
     "publint": "^0.3.25",
     "tsup": "^9.0.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "optionalDependencies": {
-    "temporal-polyfill": "^1.0.8"
+    "temporal-polyfill": "^1.0.9"
   },
   "overrides": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "glob": "^15.0.0",
+    "minimatch": "^11.0.10"
   },
   "engines": {
     "node": ">=20"

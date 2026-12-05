@@ -27,6 +27,7 @@
 
 import { add } from './arithmetic.js';
 import { compare } from './comparison.js';
+import { MAX_INPUT_LENGTH } from './constants.js';
 
 export type RecurrenceFrequency = 'secondly' | 'minutely' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
@@ -238,6 +239,19 @@ export function between(start: unknown, rule: RecurrenceRule, rangeStart: unknow
 // BYHOUR, BYMINUTE, BYSECOND are parsed but not enforced by the
 // recurrence iterator above), but covers the common cases.
 export function parseRRule(input: string): RecurrenceRule {
+  // Type/length gate before any splitting: parseRRule is a public string
+  // parser, and without the same MAX_INPUT_LENGTH cap every other parser
+  // applies, a multi-megabyte RRULE is uppercased, split on ';' and each
+  // part regex-scanned before anything rejects it — an unbounded
+  // memory/CPU cost for services that accept RRULE text from users.
+  if (typeof input !== 'string') {
+    throw new RangeError(`temporal-fmt: RRULE must be a string (got ${typeof input}).`);
+  }
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new RangeError(
+      `temporal-fmt: RRULE input exceeds maximum length of ${MAX_INPUT_LENGTH} characters (got ${input.length}).`,
+    );
+  }
   const parts = input.trim().toUpperCase().replace(/^RRULE:/, '').split(';');
   const rule: RecurrenceRule = { frequency: 'daily', interval: 1 };
   const frequencies: ReadonlySet<string> = new Set([
