@@ -439,6 +439,12 @@ export function formatRFC2822(value: unknown): string {
   if (ms === undefined) {
     throw new FormatSyntaxError({ reason: `formatRFC2822() expects a value with epochMilliseconds, toEpochMilliseconds(), or toInstant(), got ${typeof value}.` });
   }
+  // A hostile/duck-typed value can hand back NaN or Infinity here; the
+  // old code formatted it into "undefined, NaN undefined NaN NaN:NaN:NaN
+  // +0000" instead of rejecting it.
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    throw new FormatSyntaxError({ reason: `formatRFC2822() expects a finite epochMilliseconds value (got ${String(ms)}).` });
+  }
   return formatRFC2822FromMs(ms);
   /* c8 ignore stop @preserve */
 }
@@ -531,6 +537,11 @@ export function formatHTTPDate(value: unknown): string {
   const ms = typeof instant === 'object' && instant !== null && 'epochMilliseconds' in instant
     ? (instant as { epochMilliseconds: number }).epochMilliseconds
     : (() => { throw new FormatSyntaxError({ reason: `formatHTTPDate() expects an Instant or ZonedDateTime, got ${typeof value}.` }); })();
+  // Non-finite epoch values (NaN/Infinity from a duck-typed object) used to
+  // format as "undefined, NaN undefined NaN NaN:NaN:NaN GMT".
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    throw new FormatSyntaxError({ reason: `formatHTTPDate() expects a finite epochMilliseconds value (got ${String(ms)}).` });
+  }
   const d = new Date(ms);
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -676,6 +687,18 @@ export function toUnixNanoseconds(value: unknown): bigint {
 // parse() with the right format strings keeps the validation surface
 // consistent.
 export function parseSQL(input: string): unknown {
+  // Same public-input gate as the other parsers: the old code trimmed and
+  // regex-scanned the raw string before parse()/parseISO() ever saw it, so
+  // an over-long input paid the full scan cost before rejection.
+  if (typeof input !== 'string') {
+    throw new FormatSyntaxError({ input: String(input), reason: 'parseSQL() expects a string' });
+  }
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new FormatSyntaxError({
+      input,
+      reason: `input exceeds maximum length of ${MAX_INPUT_LENGTH} characters (got ${input.length})`,
+    });
+  }
   const trimmed = input.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     return parse('yyyy-MM-dd', trimmed);

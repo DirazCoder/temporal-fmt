@@ -291,6 +291,12 @@ export function renderDurationPieces(
   formatStr: string,
   options: DurationFormatOptions = {},
 ): RenderedDurationPiece[] {
+  const opts = options ?? {};
+  if (duration === null || typeof duration !== 'object') {
+    throw new Error(
+      `temporal-fmt: formatDuration() expects a Temporal.Duration or a plain field bag, got ${String(duration)}.`,
+    );
+  }
   if (formatStr.length > MAX_FORMAT_LENGTH) {
     throw new Error(
       `temporal-fmt: duration format string exceeds maximum length of ${MAX_FORMAT_LENGTH} characters ` +
@@ -298,14 +304,14 @@ export function renderDurationPieces(
     );
   }
 
-  const showZeroes = options.showZeroValues === true;
+  const showZeroes = opts.showZeroValues === true;
   // Undefined locale → keep the original hardcoded English path so
   // existing default output is byte-identical. Any locale string passed
   // (including 'en-US') takes the Intl.NumberFormat path — so an
   // explicit `locale: 'en-US'` will produce Intl's spacing/word choices
   // rather than the hand-rolled English table. That's intentional: the
   // locale-aware path delegates to Intl, the default path doesn't.
-  const locale = options.locale;
+  const locale = opts.locale;
   const useIntl = locale !== undefined;
 
   const pieces = tokenizeDuration(formatStr);

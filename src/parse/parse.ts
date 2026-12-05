@@ -697,6 +697,10 @@ function fastParseNumeric(formatStr: string, input: string, options: NumberingPa
  * parse('yyyy-MM-dd', '2026-02-30') // throws — not a real date
  */
 export function parse(formatStr: string, input: string, options: NumberingParseOptions = {}): unknown | undefined {
+  // Default parameters only cover `undefined`; an explicit null used to
+  // leak a raw TypeError from `options.parseNumberingSystem` below.
+  // format()/formatToParts() already normalize null options this way.
+  const opts = options ?? {};
   if (formatStr.length > MAX_FORMAT_LENGTH) {
     throw new FormatSyntaxError({
       format: formatStr,
@@ -717,16 +721,16 @@ export function parse(formatStr: string, input: string, options: NumberingParseO
   // when the caller opts in via parseNumberingSystem. Every regex this
   // module builds expects 0-9; this is the one place that assumption
   // could otherwise be violated by locale-native input digits.
-  if (options.parseNumberingSystem) {
-    input = applyParseNumbering(input, options);
+  if (opts.parseNumberingSystem) {
+    input = applyParseNumbering(input, opts);
   }
 
-  const fastResult = fastParseNumeric(formatStr, input, options);
+  const fastResult = fastParseNumeric(formatStr, input, opts);
   if (fastResult !== FAST_PARSE_MISS) {
     return fastResult;
   }
 
-  const locale = options.locale ?? DEFAULT_LOCALE;
+  const locale = opts.locale ?? DEFAULT_LOCALE;
   const calendar = resolveCalendar(locale);
   const pattern = getPattern(formatStr, locale);
   const match = pattern.regex.exec(input);
@@ -809,7 +813,7 @@ export function parse(formatStr: string, input: string, options: NumberingParseO
       // heuristic — see pickLenientSplit() above and the README section
       // "Lenient parse mode" for why this is strictly additive and never
       // the default.
-      if (!options.lenient) {
+      if (!opts.lenient) {
         throw new AmbiguousInputError({
           input, format: formatStr,
           message:
@@ -1127,6 +1131,7 @@ export interface ParsedPart {
 }
 
 export function parseToParts(formatStr: string, input: string, options: NumberingParseOptions = {}): ParsedPart[] {
+  const opts = options ?? {};
   if (formatStr.length > MAX_FORMAT_LENGTH) {
     throw new FormatSyntaxError({
       format: formatStr,
@@ -1143,11 +1148,11 @@ export function parseToParts(formatStr: string, input: string, options: Numberin
   }
 
   // Same numeral transliteration parse() does — see the comment there.
-  if (options.parseNumberingSystem) {
-    input = applyParseNumbering(input, options);
+  if (opts.parseNumberingSystem) {
+    input = applyParseNumbering(input, opts);
   }
 
-  const locale = options.locale ?? DEFAULT_LOCALE;
+  const locale = opts.locale ?? DEFAULT_LOCALE;
   const pattern = getPattern(formatStr, locale);
   const match = pattern.regex.exec(input);
   if (!match) {
@@ -1208,7 +1213,7 @@ export function parseToParts(formatStr: string, input: string, options: Numberin
       });
     }
     if (splits.length > 1) {
-      if (!options.lenient) {
+      if (!opts.lenient) {
         throw new AmbiguousInputError({
           input, format: formatStr,
           message:
@@ -1274,6 +1279,7 @@ export interface CompiledParser {
 }
 
 export function compileParser(formatStr: string, options: NumberingParseOptions = {}): CompiledParser {
+  const opts = options ?? {};
   if (formatStr.length > MAX_FORMAT_LENGTH) {
     throw new FormatSyntaxError({
       format: formatStr,
@@ -1286,7 +1292,7 @@ export function compileParser(formatStr: string, options: NumberingParseOptions 
   // re-resolve via getPattern() if they differ. Most callers use one
   // locale consistently, so pre-compiling against the default keeps
   // the fast path fast.
-  const locale = options.locale ?? DEFAULT_LOCALE;
+  const locale = opts.locale ?? DEFAULT_LOCALE;
   const pattern = getPattern(formatStr, locale);
   return {
     formatStr,

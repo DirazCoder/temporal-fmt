@@ -49,6 +49,9 @@ export interface HolidaySpec {
 const MAX_HOLIDAY_YEAR_RANGE = 5_000;
 
 export function createHolidayCalendar(specs: HolidaySpec[]): HolidayCalendar {
+  if (!Array.isArray(specs)) {
+    throw new Error(`temporal-fmt: createHolidayCalendar() expects an array of holiday specs, got ${String(specs)}.`);
+  }
   // computes a year's holiday list lazily, then caches it
   const cache = new Map<number, Array<{ month: number; day: number; name?: string }>>();
   // The per-instance cache never evicted: isHoliday/nextHoliday/

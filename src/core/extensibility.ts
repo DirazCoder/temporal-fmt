@@ -52,14 +52,15 @@ export interface Formatter {
 }
 
 export function createFormatter(options: FormatterOptions = {}): Formatter {
+  const opts = options ?? {};
   // Build a merged token table: built-ins plus overrides.
   const mergedTokens: Array<[string, TokenHandler, TokenField]> = [...TOKENS];
   const customTokenNames = new Set<string>();
-  for (const custom of options.tokens ?? []) {
+  for (const custom of opts.tokens ?? []) {
     customTokenNames.add(custom.name);
   }
   // Replace existing tokens with the same name; append new ones.
-  for (const custom of options.tokens ?? []) {
+  for (const custom of opts.tokens ?? []) {
     const existingIdx = mergedTokens.findIndex(([name]) => name === custom.name);
     if (existingIdx >= 0) {
       mergedTokens[existingIdx] = [custom.name, custom.handler, custom.field];
@@ -145,7 +146,7 @@ export function createFormatter(options: FormatterOptions = {}): Formatter {
     }
   }
 
-  const defaultLocale = options.defaultLocale ?? DEFAULT_LOCALE;
+  const defaultLocale = opts.defaultLocale ?? DEFAULT_LOCALE;
 
   return {
     format(temporal: TemporalLike, formatStr: string, opts: FormatOptions = {}) {

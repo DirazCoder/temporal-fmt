@@ -148,11 +148,17 @@ export interface RoundOptions {
 }
 
 export function round(value: unknown, options: RoundOptions): DateTimeFieldView {
+  const opts = options ?? {};
+  if (typeof opts.unit !== 'string' || !Object.prototype.hasOwnProperty.call(MS_PER_UNIT, opts.unit)) {
+    throw new Error(
+      `temporal-fmt: round() unit must be one of day|hour|minute|second|millisecond (got ${String(opts.unit)}).`,
+    );
+  }
   const base = asDateFieldView(value) as DateTimeFieldView;
-  const mode = options.mode ?? 'nearest';
-  const increment = (options.roundingIncrement ?? 1) * MS_PER_UNIT[options.unit];
+  const mode = opts.mode ?? 'nearest';
+  const increment = (opts.roundingIncrement ?? 1) * MS_PER_UNIT[opts.unit];
   if (increment <= 0) {
-    throw new Error(`temporal-fmt: round() requires a positive roundingIncrement (got ${options.roundingIncrement}).`);
+    throw new Error(`temporal-fmt: round() requires a positive roundingIncrement (got ${opts.roundingIncrement}).`);
   }
   const ms = toMs(base);
   const rounded = applyMode(ms, mode, increment);
@@ -257,14 +263,20 @@ export function roundDuration(duration: DurationFields, options: {
   mode?: RoundingMode;
   roundingIncrement?: number;
 }): DurationFields {
-  const mode = options.mode ?? 'nearest';
+  const opts = options ?? {};
+  if (typeof opts.unit !== 'string' || !Object.prototype.hasOwnProperty.call(DURATION_UNIT_TO_NS, opts.unit)) {
+    throw new InvalidDurationError({
+      reason: `roundDuration() unit must be one of days|hours|minutes|seconds|milliseconds|microseconds|nanoseconds (got ${String(opts.unit)})`,
+    });
+  }
+  const mode = opts.mode ?? 'nearest';
   // Default first, then validate: roundDuration({hours:1}, {unit:'hours'})
   // (no increment) must keep meaning "increment 1", not trip the guard.
   // A fractional value (2.5) used to reach BigInt() and throw a raw V8
   // RangeError ("The number 2.5 cannot be converted to a BigInt") —
   // inconsistent with round(), which accepts fractional increments via
   // float math, and with the typed-error surface this library promises.
-  const incrementValue = options.roundingIncrement ?? 1;
+  const incrementValue = opts.roundingIncrement ?? 1;
   if (typeof incrementValue !== 'number' || !Number.isInteger(incrementValue) || incrementValue < 1) {
     throw new InvalidDurationError({
       reason:
@@ -273,9 +285,9 @@ export function roundDuration(duration: DurationFields, options: {
     });
   }
   const increment = BigInt(incrementValue);
-  if (isCalendarBound(options.unit)) {
+  if (isCalendarBound(opts.unit)) {
     throw new Error(
-      `temporal-fmt: roundDuration() to "${options.unit}" requires a Temporal.Duration with a relativeTo — ` +
+      `temporal-fmt: roundDuration() to "${opts.unit}" requires a Temporal.Duration with a relativeTo — ` +
       `this helper operates on plain field bags without calendar context. Use Temporal.Duration.prototype.round() directly.`
     );
   }
@@ -295,7 +307,7 @@ export function roundDuration(duration: DurationFields, options: {
   // −½ steps stays at the truncation quotient, which is the higher
   // boundary — matching round() above instead of the old away-from-zero
   // tie break that disagreed with it for negative values).
-  const stepNs = increment * DURATION_UNIT_TO_NS[options.unit];
+  const stepNs = increment * DURATION_UNIT_TO_NS[opts.unit];
   const sign = totalNs < 0n ? -1n : 1n;
   const abs = totalNs < 0n ? -totalNs : totalNs;
   const stepped = abs / stepNs;
@@ -327,7 +339,7 @@ export function roundDuration(duration: DurationFields, options: {
   // the balanced output has all its value concentrated at the target unit
   // and below.
   const unitsInOrder: DurationUnit[] = ['days', 'hours', 'minutes', 'seconds', 'milliseconds', 'microseconds', 'nanoseconds'];
-  const startIdx = unitsInOrder.indexOf(options.unit);
+  const startIdx = unitsInOrder.indexOf(opts.unit);
   // Units finer than the rounding target are zeroed: all their value was
   // folded into `remaining` above, and whatever survives rounding now
   // lives at the target unit and above. (Units coarser than the target

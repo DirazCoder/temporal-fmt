@@ -22,15 +22,23 @@ jobs:
       - name: Fail if CI workflow did not succeed
         env:
           GH_TOKEN: ${{ github.token }}
+          # Pass expression values through the environment instead of
+          # interpolating them into the script: a tag/branch name can legally
+          # contain `"`, `$()` and backticks (git allows all three), so
+          # `${{ github.ref_name }}` inside `run:` is a command-injection
+          # sink for anyone able to push a tag or dispatch the workflow.
+          SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          SHA="${{ github.sha }}"
-          ENDPOINT="repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${SHA}&per_page=100"
+          ENDPOINT="repos/${REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&per_page=100"
           STARTED_AT=""
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
             STARTED_AT=$(date -u -d '1 minute ago' +%s)
-            echo "Dispatching CI workflow for ${{ github.ref_name }} (${SHA})..."
-            gh workflow run ci.yml --ref "${{ github.ref_name }}"
+            echo "Dispatching CI workflow for ${REF_NAME} (${SHA})..."
+            gh workflow run ci.yml --ref "${REF_NAME}"
           fi
 
           # The commit may race CI: workflow runs can take a few seconds to
@@ -41,7 +49,7 @@ jobs:
           for attempt in $(seq 1 120); do
             RUNS=$(gh api "$ENDPOINT")
 
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
               EXPECTED_EVENT="workflow_dispatch"
             else
               EXPECTED_EVENT="push"
@@ -166,4 +174,7 @@ jobs:
             fi
           fi
 
-      - run: npm publish --provenance --access public --tag ${{ steps.dist-tag.outputs.tag }}
+      - name: Publish to npm
+        env:
+          DIST_TAG: ${{ steps.dist-tag.outputs.tag }}
+        run: npm publish --provenance --access public --tag "$DIST_TAG"

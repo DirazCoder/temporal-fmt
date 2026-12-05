@@ -56,6 +56,9 @@ const MAX_REGISTERED_GRAMMARS = 100;
 const registeredGrammars: RelativeGrammar[] = [];
 
 export function registerRelativeGrammar(grammar: RelativeGrammar): void {
+  if (grammar === null || typeof grammar !== 'object' || Array.isArray(grammar)) {
+    throw new Error('temporal-fmt: registerRelativeGrammar requires a grammar object with a language and matchers array.');
+  }
   if (typeof grammar.language !== 'string' || grammar.language.length === 0) {
     throw new Error('temporal-fmt: registerRelativeGrammar requires a non-empty language string.');
   }

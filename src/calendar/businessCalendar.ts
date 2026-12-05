@@ -48,13 +48,14 @@ export interface BusinessCalendar {
 }
 
 export function createBusinessCalendar(options: BusinessCalendarOptions = {}): BusinessCalendar {
-  const weekend = new Set(options.weekend ?? [6, 7]);
+  const opts = options ?? {};
+  const weekend = new Set(opts.weekend ?? [6, 7]);
   // gotta copy this before filling in defaults — used to write the missing
   // weekday entries straight into options.workingHours, which mutated
   // the caller's actual object. so someone's { 1: 6 } would silently grow
   // keys 2-7 just from "creating" a calendar, and if they reused that
   // object across calendars, the first one's defaults leaked into all of them
-  const workingHours: Record<number, number> = { ...(options.workingHours ?? {}) };
+  const workingHours: Record<number, number> = { ...(opts.workingHours ?? {}) };
   for (let i = 1; i <= 7; i++) {
     if (workingHours[i] === undefined) {
       workingHours[i] = weekend.has(i) ? 0 : 8;
@@ -62,9 +63,9 @@ export function createBusinessCalendar(options: BusinessCalendarOptions = {}): B
   }
   return {
     weekend,
-    holidays: options.holidays,
+    holidays: opts.holidays,
     workingHours,
-    halfDays: new Set(options.halfDays ?? []),
+    halfDays: new Set(opts.halfDays ?? []),
   };
 }
 

@@ -80,8 +80,9 @@ export function formatRelative(
   date2: unknown,
   options: FormatRelativeOptions = {},
 ): string {
-  const locale = options.locale ?? DEFAULT_LOCALE;
-  const numeric = options.numeric ?? 'auto';
+  const opts = options ?? {};
+  const locale = opts.locale ?? DEFAULT_LOCALE;
+  const numeric = opts.numeric ?? 'auto';
   const rtf = getRtf(locale, numeric);
   const dayDiff = -differenceInDays(date1, date2);
   const absDays = Math.abs(dayDiff);
@@ -105,6 +106,7 @@ export function formatRelativeToNow(
   date: unknown,
   options: FormatRelativeOptions = {},
 ): string {
+  const opts = options ?? {};
   // just uses whatever the system clock says right now as the reference
   const now = new Date();
   const nowFields = {
@@ -112,5 +114,5 @@ export function formatRelativeToNow(
     month: now.getMonth() + 1,
     day: now.getDate(),
   };
-  return formatRelative(date, nowFields, options);
+  return formatRelative(date, nowFields, opts);
 }

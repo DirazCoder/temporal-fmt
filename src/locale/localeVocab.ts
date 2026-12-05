@@ -111,7 +111,15 @@ function assertValidVocab(vocab: Partial<LocaleVocab>, locale: string): void {
   }
 
   for (const key of ['monthLong', 'monthShort', 'weekdayLong', 'weekdayShort', 'dayPeriod'] as const) {
-    vocab[key]!.forEach((entry, i) => {
+    // Indexed loop rather than forEach: forEach SKIPS holes in a sparse
+    // array, so `Array(12)` passed as monthLong sailed through the
+    // "every entry is a non-empty string" check and registered a vocab
+    // full of undefined entries — poisoning every later format()/parse()
+    // call for that locale process-wide. Reading val[i] directly turns a
+    // hole into the same descriptive error a real undefined entry gets.
+    const entries = vocab[key]!;
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
       if (typeof entry !== 'string' || entry.length === 0) {
         throw new Error(
           `temporal-fmt: registerLocaleVocab for locale "${locale}": "${key}[${i}]" must be a non-empty string, got ${String(entry)}.`
@@ -122,7 +130,7 @@ function assertValidVocab(vocab: Partial<LocaleVocab>, locale: string): void {
           `temporal-fmt: registerLocaleVocab for locale "${locale}": "${key}[${i}]" is too long (maximum ${MAX_VOCAB_ENTRY_LENGTH} characters).`
         );
       }
-    });
+    }
   }
 
   // Reuse the same collision check the Intl-derived path uses — a
@@ -192,6 +200,11 @@ export function registerLocaleVocab(locale: string, vocab: Partial<LocaleVocab>)
   }
   if (locale.length > MAX_LOCALE_TAG_LENGTH) {
     throw new RangeError(`temporal-fmt: registerLocaleVocab locale is too long (maximum ${MAX_LOCALE_TAG_LENGTH} characters).`);
+  }
+  if (vocab === null || typeof vocab !== 'object' || Array.isArray(vocab)) {
+    throw new Error(
+      `temporal-fmt: registerLocaleVocab requires a vocab object with monthLong/monthShort/weekdayLong/weekdayShort/dayPeriod arrays, got ${String(vocab)}.`,
+    );
   }
   assertValidVocab(vocab, locale);
 

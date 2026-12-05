@@ -349,6 +349,7 @@ export function formatDistance(
   date2: unknown,
   options: FormatDistanceOptions = {},
 ): string {
+  const opts = options ?? {};
   const fields1 = readFields(date1, 'date1');
   const fields2 = readFields(date2, 'date2');
 
@@ -361,7 +362,7 @@ export function formatDistance(
   const diffMs = toEpochMs(fields1) - toEpochMs(fields2);
   const absMs = Math.abs(diffMs);
 
-  const unitCutoffs = resolveCutoffs(options.cutoffs);
+  const unitCutoffs = resolveCutoffs(opts.cutoffs);
   let unit: Intl.RelativeTimeFormatUnit = 'year';
   for (const { maxMs, unit: candidateUnit } of unitCutoffs) {
     if (absMs < maxMs) {
@@ -379,8 +380,8 @@ export function formatDistance(
   const quotient = diffMs / divisor;
   const rounded = quotient < 0 ? -Math.round(-quotient) : Math.round(quotient);
 
-  const numeric = options.numeric ?? 'auto';
-  const locale = options.locale ?? DEFAULT_LOCALE;
+  const numeric = opts.numeric ?? 'auto';
+  const locale = opts.locale ?? DEFAULT_LOCALE;
   const rtf = getRtf(locale, numeric);
   return rtf.format(rounded, unit);
 }
@@ -411,6 +412,7 @@ export function formatDistanceToNow(
   date: unknown,
   options: FormatDistanceOptions = {},
 ): string {
+  const opts = options ?? {};
   // Use epochMilliseconds for "now" so the comparison is always between
   // UTC instants. If `date` is a ZonedDateTime, toEpochMs() will also
   // return its epochMilliseconds (a UTC instant), so the two sides are
@@ -443,7 +445,7 @@ export function formatDistanceToNow(
 
   if (dateIsZoned) {
     // ZDT path: compare absolute instants.
-    return formatDistance(date, { epochMilliseconds: Date.now() }, options);
+    return formatDistance(date, { epochMilliseconds: Date.now() }, opts);
   }
 
   // Plain path: compare local-field reconstructions. Use the server's
@@ -459,7 +461,7 @@ export function formatDistanceToNow(
     second: now.getSeconds(),
     millisecond: now.getMilliseconds(),
   };
-  return formatDistance(date, nowFields, options);
+  return formatDistance(date, nowFields, opts);
 }
 
 function unitToMs(unit: Intl.RelativeTimeFormatUnit): number {

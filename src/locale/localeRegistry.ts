@@ -85,6 +85,12 @@ export function registerLocale(locale: string, vocab: ExtendedLocaleVocab): void
   if (locale.length > MAX_LOCALE_TAG_LENGTH) {
     throw new InvalidLocaleError({ actual: locale, reason: `locale tag must be at most ${MAX_LOCALE_TAG_LENGTH} characters (got ${locale.length})` });
   }
+  if (vocab === null || typeof vocab !== 'object' || Array.isArray(vocab)) {
+    throw new InvalidLocaleError({
+      actual: String(vocab),
+      reason: 'registerLocale() requires a vocab object',
+    });
+  }
   // Validate EVERYTHING before touching any registry: the old order
   // registered the base vocab first and validated the extended fields
   // second, so a vocab with a bad quartersLong left the BASE vocab
@@ -106,8 +112,16 @@ export function registerLocale(locale: string, vocab: ExtendedLocaleVocab): void
 // subsequent format()/parse() call for that locale, process-wide.
 function deepCloneVocab(vocab: ExtendedLocaleVocab): ExtendedLocaleVocab {
   /* c8 ignore start @preserve -- defensive clone fallbacks for unrecognized nested vocab shapes */
+  // Keys that must never be copied onto a plain object: assigning
+  // `clone["__proto__"] = value` does not create an own property, it
+  // re-points the clone's prototype (and `constructor`/`prototype` are
+  // the usual pollution pivots). A caller-supplied vocab parsed from
+  // JSON can legitimately carry these as own enumerable keys; skip them
+  // so the clone stays a plain data object.
+  const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   const clone: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(vocab)) {
+    if (UNSAFE_KEYS.has(k)) continue;
     /* c8 ignore next @preserve -- array cloning is exercised by the locale deep-copy test */
     if (Array.isArray(v)) clone[k] = v.map((x) => (typeof x === 'string' ? x : x));
     else if (v !== null && typeof v === 'object') {
@@ -115,6 +129,7 @@ function deepCloneVocab(vocab: ExtendedLocaleVocab): ExtendedLocaleVocab {
       // deep is the whole shape of ExtendedLocaleVocab.
       const nested: Record<string, unknown> = {};
       for (const [nk, nv] of Object.entries(v)) {
+        if (UNSAFE_KEYS.has(nk)) continue;
         nested[nk] = Array.isArray(nv) ? nv.slice() : nv;
       }
       clone[k] = nested;

@@ -31,6 +31,7 @@ import { add } from '../ops/arithmetic.js';
 import { compare } from '../ops/comparison.js';
 import { daysFromCivil } from './isoWeek.js';
 import { asDateFieldView } from './calendarUtils.js';
+import { MAX_INPUT_LENGTH } from '../core/constants.js';
 
 export type RecurrenceFrequency = 'secondly' | 'minutely' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
@@ -798,6 +799,19 @@ function parseUntil(value: string): { year: number; month: number; day: number; 
 // iterator above), but covers the common cases.
 export function parseRRule(input: string): RecurrenceRule {
   /* c8 ignore start @preserve -- parser defensive branches are exercised through malformed-input tests */
+  // Type/length gate before any splitting: parseRRule is a public string
+  // parser, and without the same MAX_INPUT_LENGTH cap every other parser
+  // applies, a multi-megabyte RRULE is uppercased, split on ';' and each
+  // part regex-scanned before anything rejects it — an unbounded
+  // memory/CPU cost for services that accept RRULE text from users.
+  if (typeof input !== 'string') {
+    throw new RangeError(`temporal-fmt: RRULE must be a string (got ${typeof input}).`);
+  }
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new RangeError(
+      `temporal-fmt: RRULE input exceeds maximum length of ${MAX_INPUT_LENGTH} characters (got ${input.length}).`,
+    );
+  }
   const parts = input.trim().toUpperCase().replace(/^RRULE:/, '').split(';');
   const rule: RecurrenceRule = { frequency: 'daily', interval: 1 };
   // RFC 5545 §3.3.10: FREQ is REQUIRED and must appear exactly once.

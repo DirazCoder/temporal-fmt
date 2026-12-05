@@ -1048,7 +1048,8 @@ export function parseRelative(
   // pattern without forcing the user to remember the accent.
   const normalized = normalizeForMatch(trimmed);
 
-  const grammar = grammarForLocale(options.locale);
+  const opts = options ?? {};
+  const grammar = grammarForLocale(opts.locale);
   const ctx: ResolveContext = { temporal, reference };
 
   // Registered grammars (registerRelativeGrammar) take precedence over
@@ -1058,7 +1059,7 @@ export function parseRelative(
   // entirely before: registered grammars were stored and listed but
   // never consulted, so the extension point silently did nothing.
   // Returns null quickly when nothing is registered for the language.
-  const registered = tryRegisteredGrammar(languageOf(options.locale), trimmed, {
+  const registered = tryRegisteredGrammar(languageOf(opts.locale), trimmed, {
     year: reference.year as number,
     month: reference.month as number,
     day: reference.day as number,
@@ -1083,7 +1084,7 @@ export function parseRelative(
     return exactResult;
   }
 
-  if (options.fuzzy) {
+  if (opts.fuzzy) {
     // Fuzzy mode is English-only for this pass — see the vocabulary
     // comment above fuzzyCorrectEnglish for why the other three
     // grammars aren't covered. Fail loudly rather than silently

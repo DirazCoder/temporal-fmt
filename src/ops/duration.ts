@@ -79,6 +79,22 @@ export function formatDurationToParts(
 // e.g. "P3Y6M4DT12H30M5S", "PT1H30M", "P1W", "P0D".
 // Parsed into a DurationFields bag.
 export function parseISODuration(input: string): DurationFields {
+  // Type and length validation up front: parseISODuration is a public
+  // string parser, and the ISO grammar below is evaluated on the raw
+  // input. Every other parser in this library caps its input at
+  // MAX_INPUT_LENGTH; without the same cap here a multi-megabyte
+  // "P999...9Y" string is regex-scanned and split into captures before
+  // anything rejects it, a cheap memory/CPU denial primitive for any
+  // service that feeds user input to this function.
+  if (typeof input !== 'string') {
+    throw new InvalidDurationError({ input: String(input), reason: 'parseISODuration() expects a string' });
+  }
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new InvalidDurationError({
+      input,
+      reason: `input exceeds maximum length of ${MAX_INPUT_LENGTH} characters (got ${input.length})`,
+    });
+  }
   // Loose grammar: [-]P [years Y] [months M] [weeks W] [days D] [T [hours H] [minutes M] [seconds S]]
   // Weeks is an ISO 8601-2 extension; widely supported. The optional
   // leading '-' is ISO's negative-duration form (the same sign
@@ -97,14 +113,36 @@ export function parseISODuration(input: string): DurationFields {
   // Avoid -0 (deep-equal-unequal to 0 and confusing in JSON): only
   // actual nonzero values pick up the sign.
   const negate = (n: number): number => m[1] === '-' && n !== 0 ? -n : n;
+  const parsed = {
+    years: toNum(m[2]),
+    months: toNum(m[3]),
+    weeks: toNum(m[4]),
+    days: toNum(m[5]),
+    hours: toNum(m[6]),
+    minutes: toNum(m[7]),
+    seconds: toNum(m[8]),
+  };
+  // Number("999...9") overflows to Infinity long before the regex rejects
+  // anything. Returning an Infinity field used to poison every downstream
+  // helper (balanceDuration/totalDuration/compareDuration) with NaN/Infinity
+  // arithmetic; reject it as invalid input instead, the same way
+  // parseDuration() already rejects a non-finite capture.
+  for (const [key, value] of Object.entries(parsed)) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidDurationError({
+        input,
+        reason: `duration field "${key}" is not a finite number (got ${String(value)})`,
+      });
+    }
+  }
   return {
-    years: negate(toNum(m[2])),
-    months: negate(toNum(m[3])),
-    weeks: negate(toNum(m[4])),
-    days: negate(toNum(m[5])),
-    hours: negate(toNum(m[6])),
-    minutes: negate(toNum(m[7])),
-    seconds: negate(toNum(m[8])),
+    years: negate(parsed.years),
+    months: negate(parsed.months),
+    weeks: negate(parsed.weeks),
+    days: negate(parsed.days),
+    hours: negate(parsed.hours),
+    minutes: negate(parsed.minutes),
+    seconds: negate(parsed.seconds),
   };
 }
 
@@ -166,6 +204,15 @@ export function formatISODuration(duration: DurationFields): string {
   let secondsStr: string | null = null;
   if (fields.seconds !== 0 || subSecondNs !== 0) {
     const totalNs = Math.abs(fields.seconds) * 1_000_000_000 + subSecondNs;
+    // A finite field can still overflow when scaled to nanoseconds
+    // (seconds = 1e308 * 1e9 = Infinity). Without this guard the output
+    // was "PTInfinity.000000NaNS" — a string parseISODuration rejects,
+    // produced by the serializer that is supposed to round-trip.
+    if (!Number.isFinite(totalNs)) {
+      throw new InvalidDurationError({
+        reason: `duration field "seconds" (${fields.seconds}) is too large to serialize as ISO 8601 nanoseconds`,
+      });
+    }
     const whole = Math.floor(totalNs / 1_000_000_000);
     const frac = totalNs % 1_000_000_000;
     secondsStr = frac === 0
