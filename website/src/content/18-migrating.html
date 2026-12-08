@@ -13,6 +13,7 @@
 <p><code>MMMM MMM MM M</code>, <code>HH H mm m ss s</code> and all the <code>add</code>, <code>isBefore</code>, <code>isToday</code> style functions keep their names.</p>
 <h3>What will bite you</h3>
 <ul>
+<li><strong><code>parse</code> arguments are swapped.</strong> date-fns <code>parse(input, formatStr, referenceDate)</code> and Day.js <code>dayjs(input, formatStr)</code> become <code>parse(formatStr, input)</code>. There is no reference date.</li>
 <li><strong>Parsing is strict.</strong> Day.js silently picks one reading of ambiguous input. This throws.</li>
 <li><strong>Cross-field validation.</strong> A wrong weekday label throws.</li>
 <li><strong>No “now” fallback.</strong> Missing input doesn’t become the current time.</li>

@@ -1092,12 +1092,34 @@ test('README subpath imports: all nine subpaths resolve and export what is claim
 });
 
 // ------------------------------------------------- Migrating: common patterns
-test('README migration: convert a js Date at the boundary via ISO slice', async () => {
+test('README migration: convert a js Date at the boundary using local fields', async () => {
   const { Temporal: PT } = await import('temporal-polyfill');
   const { format } = await import('temporal-fmt/format');
-  const jsDate = new Date('2026-08-04T15:45:30Z');
-  const pd = PT.PlainDate.from(jsDate.toISOString().slice(0, 10));
+  // just after local midnight, where a UTC-based conversion slips a day east of Greenwich
+  const jsDate = new Date(2026, 7, 4, 0, 30);
+  const pd = PT.PlainDate.from({
+    year: jsDate.getFullYear(),
+    month: jsDate.getMonth() + 1,
+    day: jsDate.getDate(),
+  });
   assert.equal(format(pd, 'yyyy-MM-dd'), '2026-08-04');
+});
+
+// dayjs isn't a dev dependency, so only the temporal-fmt path of the wrapper runs here
+test('README migration: wrapper translates a Day.js format string for a js Date', async () => {
+  const { format, translateDayjsFormatString } = await import('temporal-fmt');
+  const jsDate = new Date(2026, 7, 4, 15, 45, 30);
+  const local = T.PlainDateTime.from({
+    year: jsDate.getFullYear(),
+    month: jsDate.getMonth() + 1,
+    day: jsDate.getDate(),
+    hour: jsDate.getHours(),
+    minute: jsDate.getMinutes(),
+    second: jsDate.getSeconds(),
+    millisecond: jsDate.getMilliseconds(),
+  });
+  assert.equal(format(local, translateDayjsFormatString('YYYY-MM-DD HH:mm:ss')), '2026-08-04 15:45:30');
+  assert.throws(() => format(local, translateDayjsFormatString('Z')));
 });
 
 test('README migration: CSV/log timestamp parsing pattern', async () => {

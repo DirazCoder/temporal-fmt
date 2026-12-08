@@ -32,7 +32,7 @@ format(date, 'yyyy-MM-dd');                      // "2026-08-04"
 parse('yyyy-MM-dd HH:mm', '2026-08-04 15:45');   // Temporal.PlainDateTime
 ```
 
-The shape is the one you already know: `format(temporal, formatStr)` in, `parse(formatStr, input)` out, same as date-fns or Day.js. Import from the subpaths above rather than the bare package, because then a bundler ships only what you actually call. Measured with esbuild, `format` alone comes to ~27KB through the subpath, against ~68KB from the bare entry.
+The tokens are the ones you already know, but check your argument order. `format(temporal, formatStr)` reads like date-fns, while `parse(formatStr, input)` takes the format string first, the reverse of date-fns and Day.js, which both take the input first. Import from the subpaths above rather than the bare package, because then a bundler ships only what you actually call. Measured with esbuild, `format` alone comes to ~27KB through the subpath, against ~68KB from the bare entry.
 
 On Node 26+ the snippet just works. Below that, `Temporal` isn't global; see [Providing `Temporal`](#providing-temporal).
 
@@ -889,15 +889,21 @@ Arithmetic, comparison, rounding, business calendars, holidays, serialization, c
 
 ### Things that will bite you
 
-1. **Strict parsing.** Day.js silently picks one reading of ambiguous input. This library throws. Add separators, or use `{ lenient: true }`.
-2. **Cross-field validation.** Weekday, quarter, and offset are checked against the parsed date. A wrong weekday label throws.
-3. **No "now" fallback.** Missing input doesn't fall back to the current time.
-4. **Type-preserving.** `format(plainDate, 'HH:mm')` throws, because `PlainDate` has no hour field. Day.js would silently use 0.
-5. **Temporal-native, not `Date`-native.** Convert at the boundary:
+1. **`parse` arguments are swapped.** date-fns `parse(input, formatStr, referenceDate)` and Day.js `dayjs(input, formatStr)` become `parse(formatStr, input)`. There is no reference date.
+2. **Strict parsing.** Day.js silently picks one reading of ambiguous input. This library throws. Add separators, or use `{ lenient: true }`.
+3. **Cross-field validation.** Weekday, quarter, and offset are checked against the parsed date. A wrong weekday label throws.
+4. **No "now" fallback.** Missing input doesn't fall back to the current time.
+5. **Type-preserving.** `format(plainDate, 'HH:mm')` throws, because `PlainDate` has no hour field. Day.js would silently use 0.
+6. **Temporal-native, not `Date`-native.** Convert at the boundary:
 
 ```js
 import { Temporal } from 'temporal-polyfill';
-const pd = Temporal.PlainDate.from(jsDate.toISOString().slice(0, 10));
+// local calendar date; toISOString() would give the UTC one
+const pd = Temporal.PlainDate.from({
+  year: jsDate.getFullYear(),
+  month: jsDate.getMonth() + 1,
+  day: jsDate.getDate(),
+});
 format(pd, 'yyyy-MM-dd');
 ```
 
@@ -926,15 +932,30 @@ add(date, 7, 'days'); // or addDays(date, 7)
 
 ### Running both during migration
 
+Call sites keep passing a `Date` and a Day.js format string. The new path converts both:
+
 ```js
 import dayjs from 'dayjs';
-import { format as fmtTemporal } from 'temporal-fmt';
+import { Temporal } from 'temporal-polyfill';
+import { format, translateDayjsFormatString } from 'temporal-fmt';
 
-function formatDate(date, formatStr, opts) {
-  if (opts?.useTemporal) return fmtTemporal(date, formatStr, opts);
-  return dayjs(date).format(formatStr);
+function formatDate(jsDate, dayjsFormat, { useTemporal = false } = {}) {
+  if (!useTemporal) return dayjs(jsDate).format(dayjsFormat);
+
+  const local = Temporal.PlainDateTime.from({
+    year: jsDate.getFullYear(),
+    month: jsDate.getMonth() + 1,
+    day: jsDate.getDate(),
+    hour: jsDate.getHours(),
+    minute: jsDate.getMinutes(),
+    second: jsDate.getSeconds(),
+    millisecond: jsDate.getMilliseconds(),
+  });
+  return format(local, translateDayjsFormatString(dayjsFormat));
 }
 ```
+
+`translateDayjsFormatString` throws on tokens it can't map. Offset tokens (`Z`, `ZZ`) translate, but `format` then throws because a `PlainDateTime` has no offset; use a `ZonedDateTime` for those.
 
 Migrate file by file, then drop the wrapper once nothing calls the old path.
 
