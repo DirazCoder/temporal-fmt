@@ -567,7 +567,7 @@ format(Temporal.PlainDate.from({ year: 5784, month: 10, day: 10, calendar: 'hebr
 ## Intervals
 
 ```js
-import { interval, contains, overlaps, formatRange } from 'temporal-fmt';
+import { interval, contains, overlaps, formatRange } from 'temporal-fmt/interval';
 
 const iv = interval(start, end, 'closed');
 contains(iv, someDate);
@@ -576,7 +576,7 @@ formatRange(iv, 'MMM d');
 ```
 
 - `interval(start, end, bounds?)` — `bounds`: `'closed'` (default) | `'open'` | `'half-open-start'` | `'half-open-end'`.
-- `contains(iv, value)`, `overlaps(a, b)`, `intersects(a, b)`.
+- `contains(iv, value)`, `overlaps(a, b)`, `intersects(a, b)` — `contains` is exported as `intervalContains` from the main entry, to avoid colliding with other `contains` helpers.
 - `isBefore(a, b)` / `isAfter(a, b)` — imported as `intervalIsBefore`/`intervalIsAfter` from the main entry, to avoid colliding with the date versions.
 - `intersection(a, b)`, `union(a, b)` — return `null` when the intervals don't overlap enough to combine.
 - `difference(a, b)` / `subtract(a, b)` — imported as `intervalDifference`/`intervalSubtract` from the main entry.
@@ -650,7 +650,7 @@ getTransitions(rangeStart, rangeEnd);
 
 - `resolveZoned(fields, timeZone, options?)` — constructs a `ZonedDateTime` with an explicit disambiguation mode for gaps and overlaps: `'compatible' | 'earlier' | 'later' | 'reject'`.
 - `getTimeZone(value)`, `getOffset(value)`, `getOffsetNanoseconds(value)`.
-- `isDST(value)` — heuristic: compares the current offset against the January offset. Correct for the Northern Hemisphere; Southern Hemisphere zones have DST in January, so it can read backwards there.
+- `isDST(value)` — heuristic: compares the current offset against the standard offset, computed as the smaller of the zone's January 1 and July 1 offsets. Hemisphere-correct by construction: in the Southern Hemisphere the July offset is the smaller (standard) one, so the comparison reads correctly there too. If the two offsets are equal, the zone has no DST and `isDST` returns `false`.
 - `getNextTransition(value)` / `getPreviousTransition(value)`.
 - `getTransitions(start, end)` — every DST/offset transition within a range.
 - `possibleInstantsFor(fields, timeZone)` — empty for a DST gap, two for an overlap, one otherwise.
