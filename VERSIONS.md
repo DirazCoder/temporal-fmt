@@ -45,6 +45,10 @@ Every time a new version line goes active, the old active line becomes LTS inste
 
 **`0.10.x` is a one-off:** when it ships, we go from 2 supported lines to 3 for one release only (0.10.x active, 0.9-lts, and 0.8-lts sticks around instead of dying). After that it goes back to normal: 1 active + 2 LTS, oldest one drops each time a new version goes active.
 
+## Versioning
+
+The minor version is the breaking-change line, the way a major would be. This project stays on 0.x by design and has no plans for 1.0. npm's semver ranges already treat it this way, so `^0.9.0` stops before `0.10.0`. Sites that flag this package as "pre-1.0" or "no stable release" are only checking whether the number is below 1.0.0. Breaking changes are rare, and every one is listed in "What changed and might break you."
+
 ## Compatibility policy
 
 Within a supported line, public APIs keep working. If something needs a redesign or a behavior change, the new version goes in alongside the old one, the docs point people to it, and the old path keeps running for existing code.
