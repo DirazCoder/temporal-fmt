@@ -1,4 +1,6 @@
-import esbuild from 'rollup-plugin-esbuild';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { transform } from 'esbuild';
 import terser from '@rollup/plugin-terser';
 
 // keep in sync with the entry list in tsup.config.ts and the package.json exports
@@ -16,6 +18,57 @@ const input = {
   localeRegistry: 'src/localeRegistry.ts',
 };
 
+const tsconfigRaw = readFileSync('tsconfig.json', 'utf8');
+const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
+
+const esbuildPlugin = ({ target = 'esnext' } = {}) => ({
+  name: 'esbuild-ts',
+  resolveId(source, importer) {
+    if (!importer || (!source.startsWith('./') && !source.startsWith('../'))) {
+      return null;
+    }
+
+    const base = resolve(dirname(importer), source.split('?')[0]);
+
+    if (existsSync(base)) return base;
+
+    const swapped = base.replace(/\.(c|m)?js$/, '.$1ts');
+    if (swapped !== base && existsSync(swapped)) return swapped;
+
+    for (const ext of RESOLVE_EXTENSIONS) {
+      if (existsSync(`${base}${ext}`)) return `${base}${ext}`;
+    }
+    for (const ext of RESOLVE_EXTENSIONS) {
+      const indexCandidate = resolve(base, `index${ext}`);
+      if (existsSync(indexCandidate)) return indexCandidate;
+    }
+
+    return null;
+  },
+  async transform(code, id) {
+    const cleanId = id.split('?')[0];
+    if (!/\.(?:m?[jt]sx?|cts)$/.test(cleanId)) return null;
+
+    const loader =
+      cleanId.endsWith('.cts') || cleanId.endsWith('.mts') || cleanId.endsWith('.ts')
+        ? 'ts'
+        : cleanId.endsWith('.tsx')
+          ? 'tsx'
+          : cleanId.endsWith('.jsx')
+            ? 'jsx'
+            : 'js';
+
+    const res = await transform(code, {
+      loader,
+      target,
+      tsconfigRaw,
+      sourcemap: false,
+    });
+
+    return { code: res.code, map: res.map || null };
+  },
+});
+
 // No unsafe/pure_getters here: the full unsafe set saved 5KB but broke
 // formatRFC3339 and formatISO. Top-level mangling alone gets ~23KB.
 const terserOptions = (esm) => ({
@@ -31,7 +84,7 @@ const build = (format, ext, esm) => ({
   input,
   // relies on "sideEffects": false in package.json
   treeshake: { moduleSideEffects: false },
-  plugins: [esbuild({ target: 'esnext', tsconfig: 'tsconfig.json' }), terser(terserOptions(esm))],
+  plugins: [esbuildPlugin({ target: 'esnext' }), terser(terserOptions(esm))],
   output: {
     dir: 'dist',
     format,

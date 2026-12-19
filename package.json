@@ -186,20 +186,19 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
     "@playwright/test": "^1.66.1",
-    "@rollup/plugin-terser": "^1.1.0",
-    "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
     "c8": "^12.0.0",
     "cross-env": "^10.1.0",
     "esbuild": "0.28.2",
     "publint": "^0.3.25",
-    "rollup": "^4.71.1",
-    "rollup-plugin-esbuild": "^6.2.1",
     "temporal-polyfill": "^1.0.9",
-    "terser": "^5.51.4",
     "tsup": "^9.0.0",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "rollup": "^5.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "terser": "^5.51.4"
   },
   "overrides": {
     "esbuild": "0.28.2",
