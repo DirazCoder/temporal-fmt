@@ -4,6 +4,34 @@ All notable changes to this project are documented here, newest first.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com).
 For which lines are currently supported, see [VERSIONS.md](VERSIONS.md).
 
+## 0.9.95 - 2026-12-19 (`65b09ed`)
+
+Docs-only release for end users. No source changes, so nothing about runtime behavior differs from 0.9.94.
+
+### Fixed (docs)
+
+- **The README and website said `parse()` takes its arguments in the same order as date-fns and Day.js. It doesn't.** `parse(formatStr, input)` takes the format string first; date-fns `parse(input, formatStr, referenceDate)` and Day.js `dayjs(input, formatStr)` take the input first. Anyone porting calls one-to-one would have hit confusing errors. The intro now flags the order, and "swapped `parse` arguments" is the first item under "What will bite you" in the migration guide. There's no reference date argument, which the guide now says too.
+- **The `Date` → Temporal migration snippet gave the wrong day near midnight.** `Temporal.PlainDate.from(jsDate.toISOString().slice(0, 10))` produces the *UTC* date, so a local time just after midnight east of Greenwich landed on the previous day. The snippet now builds the date from `getFullYear()`, `getMonth() + 1` and `getDate()`. The README test covers exactly this case (`00:30` local).
+- **The `isDST` entry described an older approach.** It said the check compared the current offset to the January offset and could read backwards in the Southern Hemisphere. The function has long compared against the smaller of the Jan 1 and Jul 1 offsets, which is hemisphere-correct, and the README now says that.
+- **The interval example imported from the wrong entry point.** It now uses `temporal-fmt/interval`. The README also notes that `contains` is exported as `intervalContains` from the main entry.
+
+### Changed (docs)
+
+- **The Day.js wrapper example in the migration guide is rewritten.** It now takes a `Date` and a Day.js format string, builds a local `PlainDateTime`, and runs the format through `translateDayjsFormatString()`. `translateDayjsFormatString` throws on tokens it can't map. Offset tokens (`Z`, `ZZ`) translate, but `format()` then throws because a `PlainDateTime` has no offset; use a `ZonedDateTime` for those.
+- 2 README example tests updated or added to cover the local-date conversion and the Day.js wrapper.
+
+### Changed (dev)
+
+- Dev dependency bumps: `typescript` 7.0.2 → 7.1.2, `@playwright/test` 1.65.2 → 1.66.1, `@arethetypeswrong/cli` 0.18.5 → 0.18.6. `semver` is pinned to 7.8.6 in `overrides`, and `package-lock.json` is regenerated. None of this ships in the published package.
+
+## 0.8.991 - 2026-12-19 (`348ea72`)
+
+Dev dependency bump only. No source or docs changes, so nothing about runtime behavior differs from 0.8.990.
+
+### Changed (dev)
+
+- Dev dependency bumps: `typescript` 7.0.2 → 7.1.2 and `@arethetypeswrong/cli` 0.18.5 → 0.18.6. `semver` is pinned to 7.8.6 in `overrides`, and `package-lock.json` is regenerated. None of this ships in the published package.
+
 ## 0.9.94 - 2026-12-05 (`014248b`)
 
 Full re-audit. Mostly security hardening, plus a pile of "pass `null`, get a raw `TypeError`" bugs. Valid input behaves the same as before, and `undefined` options still fall back to defaults.
