@@ -196,7 +196,7 @@
     "tsup": "^9.0.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
-    "rollup": "^5.1.0",
+    "rollup": "^5.2.1",
     "@rollup/plugin-terser": "^1.1.0",
     "terser": "^5.51.4"
   },
